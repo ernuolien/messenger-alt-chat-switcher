@@ -10,6 +10,7 @@ A Tampermonkey userscript for Facebook Messages and Messenger: jump to the 1st�
 
 - `Alt + 1` … `Alt + 9` opens the matching conversation in the sidebar
 - `Alt + ↑` / `Alt + ↓` moves to the previous/next conversation and wraps around
+- `Alt + ←` / `Alt + →` moves between the small chat windows at the bottom right of facebook.com
 - The composer is focused after switching, with the caret at the end of any existing draft
 - A small toast confirms which conversation was opened
 - One script covers Linux and Windows/macOS: see [Hotkeys per platform](#hotkeys-per-platform)
@@ -59,6 +60,15 @@ With the default `auto` mode, `<mod>` is `Alt + Shift` on Linux and `Alt` on Win
 | `<mod> + 1` … `<mod> + 9` | Open the 1st – 9th chat in the list |
 | `<mod> + ↑` | Previous chat (wraps to the bottom) |
 | `<mod> + ↓` | Next chat (wraps to the top) |
+| `<mod> + ←` / `<mod> + →` | On other facebook.com pages: the open chat window to the left / right (wraps around) |
+
+The digit and `↑` / `↓` shortcuts work on the full-page chat UI (`/messages` and messenger.com).
+`←` / `→` only take over the browser's back/forward shortcut while a small chat window is open.
+Minimized chats (the round bubbles) are skipped.
+
+**Fn key:** browsers never see `Fn` itself, but on many laptops `Fn + ←` / `Fn + →` send
+`Home` / `End`. Set `DOCK_HOTKEY = 'home-end'` to use those instead; they then stop moving
+the caret while a chat window is open.
 
 After switching, the script waits for the new composer (up to 4 seconds), focuses it and places the caret at the end of any draft.
 
@@ -69,6 +79,7 @@ All settings live in the `// ===== Settings =====` block at the top of the scrip
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `HOTKEY_MODE` | `'auto'` | Modifier combination, see the table above |
+| `DOCK_HOTKEY` | `'arrows'` | Keys for the small chat windows: `'arrows'` or `'home-end'` |
 | `AUTO_FOCUS_INPUT` | `true` | Focus the message box after switching |
 | `FOCUS_TIMEOUT` | `4000` | How long to wait for the new composer, in ms |
 | `SHOW_TOAST` | `true` | Show the on-screen confirmation |
@@ -83,6 +94,8 @@ All settings live in the `// ===== Settings =====` block at the top of the scrip
 - **Wrong conversation opens**: the sidebar reorders itself as new messages arrive; the index always refers to the list as currently rendered.
 - **The composer isn't focused**: raise `FOCUS_TIMEOUT`, or adjust the selectors in `findMessageInput()`.
 - **`Alt + ↑/↓` starts from the wrong place**: the active conversation could not be detected, so the script starts from the top of the list. `getCurrentChatIndex()` is where that detection lives.
+
+- **`Alt + ←/→` goes back/forward although a chat window is open**: the window was not recognized — adjust `isDockedInput()`.
 
 ## Publishing to Greasy Fork
 

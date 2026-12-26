@@ -24,6 +24,7 @@ on Windows / macOS.
 | --- | --- |
 | `<mod>` + `1` … `9` | Open the 1st – 9th conversation in the sidebar |
 | `<mod>` + `↑` / `↓` | Previous / next conversation (wraps around) |
+| `<mod>` + `←` / `→` | Move between the small chat windows at the bottom right of facebook.com |
 
 ### Why the modifier differs per platform
 
@@ -53,6 +54,7 @@ Edit the `===== Settings =====` block at the top of the script:
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `HOTKEY_MODE` | `'auto'` | Modifier combination |
+| `DOCK_HOTKEY` | `'arrows'` | Keys for the small chat windows: `'arrows'`, or `'home-end'` (Fn + arrows on many laptops) |
 | `AUTO_FOCUS_INPUT` | `true` | Focus the message box after switching |
 | `FOCUS_TIMEOUT` | `4000` | How long to wait for the new composer, in ms |
 | `SHOW_TOAST` | `true` | Show the on-screen confirmation |
@@ -78,6 +80,7 @@ Edit the `===== Settings =====` block at the top of the script:
 | --- | --- |
 | `<mod>` + `1` ~ `9` | 開啟清單中第 1 ~ 9 個聊天室 |
 | `<mod>` + `↑` / `↓` | 上一個／下一個聊天室（可循環） |
+| `<mod>` + `←` / `→` | 切換 facebook.com 右下角的聊天小窗 |
 
 ### 為什麼組合鍵依平台不同
 
@@ -101,6 +104,7 @@ Edit the `===== Settings =====` block at the top of the script:
 | 設定 | 預設值 | 用途 |
 | --- | --- | --- |
 | `HOTKEY_MODE` | `'auto'` | 組合鍵模式 |
+| `DOCK_HOTKEY` | `'arrows'` | 切換聊天小窗的按鍵：`'arrows'` 或 `'home-end'`（許多筆電的 Fn + 方向鍵） |
 | `AUTO_FOCUS_INPUT` | `true` | 切換後是否自動聚焦輸入框 |
 | `FOCUS_TIMEOUT` | `4000` | 等待新輸入框出現的最長毫秒數 |
 | `SHOW_TOAST` | `true` | 是否顯示畫面上的提示 |
