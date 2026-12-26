@@ -1,16 +1,16 @@
 // ==UserScript==
 // @name         FB/Messenger Chat Switcher
 // @namespace    https://github.com/ernuolien/messenger-alt-chat-switcher
-// @version      3.2.0
-// @description  Switch Facebook Messages / Messenger chats with Alt(+Shift)+1-9 and Alt(+Shift)+Up/Down, then focus the composer
+// @version      3.3.0
+// @description  Switch Facebook Messages / Messenger chats with Alt(+Shift)+1-9 and Alt(+Shift)+Up/Down, and the small chat windows on facebook.com with Alt(+Shift)+Left/Right, then focus the composer
 // @name:zh-TW   FB/Messenger 聊天室快捷切換
-// @description:zh-TW  用 Alt(+Shift)+1~9 切換 Facebook Messages 與 Messenger 聊天室，Alt(+Shift)+↑/↓ 切換上下一個，切換後自動聚焦訊息輸入框
+// @description:zh-TW  用 Alt(+Shift)+1~9 切換 Facebook Messages 與 Messenger 聊天室，Alt(+Shift)+↑/↓ 切換上下一個，Alt(+Shift)+←/→ 切換 Facebook 右下角的聊天小窗，切換後自動聚焦訊息輸入框
 // @author       ernuolien
 // @license      MIT
-// @match        *://*.facebook.com/messages
-// @match        *://*.facebook.com/messages/*
+// @match        *://*.facebook.com/*
 // @match        *://*.messenger.com/*
 // @grant        none
+// @noframes
 // @run-at       document-idle
 // @homepageURL  https://github.com/ernuolien/messenger-alt-chat-switcher
 // @supportURL   https://github.com/ernuolien/messenger-alt-chat-switcher/issues
@@ -34,6 +34,14 @@
     // On Windows, Alt+Shift is the system shortcut for switching keyboard layout,
     // so plain Alt is the better default.
     const HOTKEY_MODE = 'auto';
+
+    // Which keys move between the small chat windows docked at the bottom right of
+    // facebook.com:
+    //   'arrows'   - Left / Right with the HOTKEY_MODE modifier
+    //   'home-end' - Home / End without a modifier. Browsers never see the Fn key
+    //                itself, but on many laptops Fn+Left / Fn+Right send Home / End.
+    //                These keys then no longer move the caret while a window is open.
+    const DOCK_HOTKEY = 'arrows';
 
     const AUTO_FOCUS_INPUT = true;   // Focus the message box after switching
     const FOCUS_TIMEOUT = 4000;      // Max time to wait for the new composer to appear (ms)
@@ -71,6 +79,24 @@
     function getDigit(e) {
         const match = (e.code || '').match(/^(?:Digit|Numpad)([1-9])$/);
         return match ? parseInt(match[1], 10) : null;
+    }
+
+    // -1 for the chat window to the left, +1 for the one to the right, 0 for other keys
+    function getDockDirection(e) {
+        if (DOCK_HOTKEY === 'home-end') {
+            if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return 0;
+            // e.key, not e.code: the numpad also sends Home / End
+            return e.key === 'Home' ? -1 : e.key === 'End' ? 1 : 0;
+        }
+        if (!isHotkey(e)) return 0;
+        return e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0;
+    }
+
+    // The full-page chat UI, as opposed to the rest of facebook.com.
+    // Checked per key press because Facebook navigates without reloading.
+    function isMessagesPage() {
+        return /(^|\.)messenger\.com$/.test(window.location.hostname) ||
+            /^\/messages(\/|$)/.test(window.location.pathname);
     }
 
     // ===== Chat list =====
@@ -353,6 +379,68 @@
         showToast(direction > 0 ? TEXTS.switchedDown(name) : TEXTS.switchedUp(name));
     }
 
+    // ===== Docked chat windows =====
+
+    const DOCK_MAX_WIDTH = 450;         // Wider boxes are post dialogs, not chat windows
+    const DOCK_MIN_HEIGHT = 250;        // Shorter boxes are only a part of a chat window
+    const DOCK_MAX_BOTTOM_GAP = 120;    // Composer to bottom of the viewport
+
+    // Told apart from comment boxes by layout, since labels depend on the UI language:
+    // a narrow, fixed-position box whose composer sits near the bottom of the viewport
+    function isDockedInput(input) {
+        if (!isVisible(input)) return false;
+        if (input.closest('[role="main"], [role="complementary"], [aria-modal="true"]')) return false;
+        if (window.innerHeight - input.getBoundingClientRect().bottom > DOCK_MAX_BOTTOM_GAP) return false;
+
+        let hasWindowBox = false;
+        for (let el = input.parentElement; el && el !== document.body; el = el.parentElement) {
+            if (!hasWindowBox) {
+                const rect = el.getBoundingClientRect();
+                if (rect.height >= DOCK_MIN_HEIGHT) {
+                    if (rect.width > DOCK_MAX_WIDTH) return false;
+                    hasWindowBox = true;
+                }
+            }
+            if (window.getComputedStyle(el).position === 'fixed') return hasWindowBox;
+        }
+        return false;
+    }
+
+    // Composers of the open chat windows, from left to right
+    function getDockedInputs() {
+        return Array.from(document.querySelectorAll('div[contenteditable="true"][role="textbox"]'))
+            .filter(isDockedInput)
+            .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+    }
+
+    // Focus may also be on a button or message inside a window, so look for the
+    // composer that shares the closest ancestor with the focused element
+    function getCurrentDockedIndex(inputs) {
+        for (let el = document.activeElement; el && el !== document.body; el = el.parentElement) {
+            const inside = inputs.filter(input => el.contains(input));
+            if (inside.length === 1) return inputs.indexOf(inside[0]);
+            if (inside.length > 1) return -1;
+        }
+        return -1;
+    }
+
+    // Returns false when no chat window is open, so the key keeps its normal function
+    function switchDocked(direction) {
+        const inputs = getDockedInputs();
+        if (inputs.length === 0) return false;
+
+        const current = getCurrentDockedIndex(inputs);
+        // Not in a chat window yet: enter at the rightmost one
+        const next = current === -1
+            ? inputs.length - 1
+            : (current + direction + inputs.length) % inputs.length;
+
+        focusJobId++; // Cancel any pending focus from a full-page switch
+        inputs[next].focus({ preventScroll: true });
+        placeCaretAtEnd(inputs[next]);
+        return true;
+    }
+
     // ===== Toast =====
 
     let toastTimer = null;
@@ -395,6 +483,15 @@
 
     // Capture phase, so the shortcut is handled before the page's own handlers
     document.addEventListener('keydown', function (e) {
+        if (!isMessagesPage()) {
+            const direction = getDockDirection(e);
+            if (direction !== 0 && switchDocked(direction)) {
+                e.preventDefault(); // Also stops Alt+Left/Right from navigating back/forward
+                e.stopPropagation();
+            }
+            return;
+        }
+
         if (!isHotkey(e)) return;
 
         const digit = getDigit(e);
@@ -424,5 +521,6 @@
     const combo = HOTKEY_MODE === 'both' ? 'Alt(+Shift)' : (requireShift ? 'Alt+Shift' : 'Alt');
     console.log(`[FB Chat Switcher] loaded (hotkey mode: ${HOTKEY_MODE}${HOTKEY_MODE === 'auto' ? ` -> ${combo}` : ''})`);
     console.log(`[FB Chat Switcher] ${combo}+1~9: switch chat | ${combo}+Up/Down: previous/next | composer is focused afterwards`);
+    console.log(`[FB Chat Switcher] ${DOCK_HOTKEY === 'home-end' ? 'Home/End' : `${combo}+Left/Right`}: switch between docked chat windows on facebook.com`);
 
 })();
